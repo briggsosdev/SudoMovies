@@ -231,7 +231,7 @@ def read_brs(path):
     out = []
     for block in re.findall(r"ch = \{(.*?)\n    \}", ext, re.S):
         rec = {}
-        for key in ("id", "title", "thumbnail", "url", "genre", "genreId", "description", "source"):
+        for key in ("id", "title", "thumbnail", "url", "genre", "genreId", "description", "source", "language", "country"):
             m = re.search(r'%s: "(.*?)",?\n' % key, block + "\n")
             if m:
                 rec[key] = m.group(1).replace('""', '"')
@@ -257,6 +257,8 @@ def write_brs(channels, path):
             '        epgId: "",',
             '        genre: "%s",' % esc(c.get("genre", "tvshows")),
             '        genreId: "%s",' % esc(c.get("genreId", c.get("genre", "tvshows"))),
+            '        language: "%s",' % esc(c.get("language", "")),
+            '        country: "%s",' % esc(c.get("country", "")),
             "        chNo: 0,",
             '        description: "%s",' % esc(c.get("description", "")),
             '        source: "cxtv"',
@@ -271,8 +273,8 @@ def write_m3u(channels, path):
     out = ["#EXTM3U"]
     for c in channels:
         out.append(
-            '#EXTINF:-1 tvg-id="%s" tvg-logo="%s" group-title="%s",%s'
-            % (esc(c.get("id", "")), esc(c.get("thumbnail", "")), esc(c.get("genre", "")), esc(c.get("title", "")))
+            '#EXTINF:-1 tvg-id="%s" tvg-logo="%s" tvg-language="%s" tvg-country="%s" group-title="%s",%s'
+            % (esc(c.get("id", "")), esc(c.get("thumbnail", "")), esc(c.get("language", "")), esc(c.get("country", "")), esc(c.get("genre", "")), esc(c.get("title", "")))
         )
         out.append(c["url"])
     open(path, "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")

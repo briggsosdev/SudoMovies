@@ -154,7 +154,7 @@ Output objects match the shape used by `PlutoChannels.brs` / `FreecastChannels.b
 pages probed (sitemap)    : 2647   (8 workers, ~4 min, DNS-cached)
 unique HLS channels       : 1903   (after dedup; 382 youtube, 306 no-stream, 54 dup URL)
 liveness pass             : 1373   (playlist + first segment, 3 retries)
-strict codec pass         : 1212   (H.264 + AAC, verified per stream)
+strict codec pass         : 1182   (H.264 + AAC, verified per stream)
 genre split (final)       : tvshows 743 | news 192 | movies 108 | sports 76 | docs 62 | kids 31
 output                    : components/CxtvChannels.brs (1212 records, ~740 KB), cxtv.m3u
 rejected (strict pass)    : 344 -> 183 of them were false rejects (see below)

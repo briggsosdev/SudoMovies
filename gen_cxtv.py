@@ -278,6 +278,8 @@ def parse_channel(url):
     tags = first(r'(?s)<div class="cxp-tags">(.*?)</div>', page)
     cats = re.findall(r'/tv/category/([a-z0-9\-]+)', tags)
     cat = next((c for c in cats if c not in SKIP_CATEGORIES), "")
+    langs = re.findall(r'/tv/language/([a-z0-9\-]+)', tags)
+    language = langs[0] if langs else ""
     country = first(r'"position":3,"name":"[^"]*","item":"[^"]*/tv/country/([a-z0-9\-]+)"', page)
     cid = first(r"id_canal=(\d+)", page) or re.sub(r".*/", "", url)
 
@@ -290,6 +292,7 @@ def parse_channel(url):
         "desc": desc,
         "genre": GENRE_MAP.get(cat, "tvshows"),
         "category": cat,
+        "language": language,
         "country": country,
     }
 
@@ -310,6 +313,8 @@ def write_brs(channels, path):
             '        epgId: "",',
             '        genre: "%s",' % esc(c["genre"]),
             '        genreId: "%s",' % esc(c["genre"]),
+            '        language: "%s",' % esc(c["language"]),
+            '        country: "%s",' % esc(c["country"]),
             "        chNo: 0,",
             '        description: "%s",' % esc(c["desc"]),
             '        source: "cxtv"',
@@ -325,8 +330,8 @@ def write_m3u(channels, path):
     lines = ["#EXTM3U"]
     for c in channels:
         lines.append(
-            '#EXTINF:-1 tvg-id="%s" tvg-logo="%s" group-title="%s",%s'
-            % (esc(c["id"]), esc(c["logo"]), esc(c["category"] or c["genre"]), c["title"])
+            '#EXTINF:-1 tvg-id="%s" tvg-logo="%s" tvg-language="%s" tvg-country="%s" group-title="%s",%s'
+            % (esc(c["id"]), esc(c["logo"]), esc(c["language"]), esc(c["country"]), esc(c["category"] or c["genre"]), c["title"])
         )
         lines.append(c["url"])
     with open(path, "w", encoding="utf-8", newline="\n") as f:
