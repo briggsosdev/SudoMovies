@@ -27,5 +27,8 @@
   <script type="text/brightscript" uri="pkg:/components/Tmdb.brs" />
   <script type="text/brightscript" uri="pkg:/components/CineVid.brs" />
   <script type="text/brightscript" uri="pkg:/components/LiveTv.brs" />
+  <!-- Generated free lineup tail: LiveTvAppendCxtvChannels() in LiveTv.brs
+       calls CxtvChannelList(), so the generated file must be in this scope. -->
+  <script type="text/brightscript" uri="pkg:/components/CxtvChannels.brs" />
   <script type="text/brightscript" uri="pkg:/components/tasks/LiveTvTask.brs" />
 </component>

@@ -157,6 +157,10 @@
     <script type="text/brightscript" uri="pkg:/components/Json.brs" />
     <script type="text/brightscript" uri="pkg:/components/Tmdb.brs" />
   <script type="text/brightscript" uri="pkg:/components/LiveTv.brs" />
+  <!-- Same scope rule as Json.brs above: LiveTvAppendCxtvChannels() calls
+       CxtvChannelList(), so the generated list must be included wherever
+       LiveTv.brs is. -->
+  <script type="text/brightscript" uri="pkg:/components/CxtvChannels.brs" />
   <script type="text/brightscript" uri="pkg:/components/LiveTvGrid.brs" />
   <script type="text/brightscript" uri="pkg:/components/LiveTvScene.brs" />
 </component>

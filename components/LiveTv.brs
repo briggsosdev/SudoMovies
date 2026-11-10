@@ -34,6 +34,13 @@
 ' stream URL is always built per channel from LiveTvStreamUrl() and never
 ' persisted as a hardcoded per-channel host.
 '
+' Bundled CXTv tail (added 2026-11-10): the generated components/CxtvChannels.brs
+' list is appended after curation by LiveTvAppendCxtvChannels(). Those records
+' are not live data - they are baked at build time and every one was verified
+' against its own media segment (playlist -> first variant -> first segment ->
+' PMT/fMP4 codecs) and kept only when H.264 + AAC, i.e. decodable on any Roku.
+' They carry no EPG (epgId ""), so they show title-only rows in the guide panel.
+'
 ' GZIP RESEARCH NOTE (roUrlTransfer + gzip, per https://developer.roku.com/dev/docs/ifurltransfer):
 '   roUrlTransfer.EnableEncodings(true) makes the transfer send
 '   "Accept-Encoding: gzip" and transparently inflate a response that arrives
@@ -102,9 +109,11 @@ function LiveTvStreamUrl(chanId as String) as String
     return "https://jmp2.uk/stvp-" + chanId
 end function
 
-' Cap on curated channels so the cable grid stays fast.
+' Curated-channel cap. 0 = NO CAP: the user wants the full free lineup
+' (every Samsung TV Plus channel + every bundled CXTv channel), so nothing
+' is truncated. LiveTvCurateChannels() treats <= 0 as unlimited.
 function LiveTvMaxChannels() as Integer
-    return 90
+    return 0
 end function
 
 ' EPG window kept per channel: 6h back (in-progress shows) + 48h ahead.
@@ -460,16 +469,16 @@ end function
 ' Curate a raw parsed lineup down to grid size: dedupe by normalized title
 ' (input is chNo-sorted, so the lowest channel number wins and regional
 ' duplicates collapse to one entry), drop conservative groups, cap the count.
-' maxCount <= 0 selects LiveTvMaxChannels().
+' maxCount <= 0 selects LiveTvMaxChannels(); a resolved cap of 0 is UNLIMITED.
 function LiveTvCurateChannels(all as Object, maxCount as Integer) as Object
     result = []
     if all = invalid then
         return result
     end if
     capCount = maxCount
-    if capCount <= 0 then
-        capCount = LiveTvMaxChannels()
-    end if
+    if capCount < 0 then capCount = 0
+    if capCount = 0 then capCount = LiveTvMaxChannels()
+    if capCount < 0 then capCount = 0
     seen = {}
     drops = LiveTvDropGroupSubstrings()
     for each rec in all
@@ -488,7 +497,7 @@ function LiveTvCurateChannels(all as Object, maxCount as Integer) as Object
                     if not dropIt then
                         seen[normTitle] = true
                         result.Push(rec)
-                        if result.count() >= capCount then
+                        if capCount > 0 and result.count() >= capCount then
                             exit for
                         end if
                     end if
@@ -497,6 +506,71 @@ function LiveTvCurateChannels(all as Object, maxCount as Integer) as Object
         end if
     end for
     return result
+end function
+
+' Cap on bundled CXTv channels appended to the free lineup. 0 = unlimited:
+' the whole bundled list is already filtered at build time (H.264 + AAC only,
+' see verify_cxtv.py), so there is no quality reason to truncate it.
+function LiveTvCxtvMaxChannels() as Integer
+    return 0
+end function
+
+' Append the bundled CXTv lineup (components/CxtvChannels.brs) to the curated
+' free lineup. Order matters: Samsung TV Plus stays at the top with the real
+' channel numbers and the EPG, the CXTv tail follows unchanged and lands on
+' numbers after it (the task renumbers 1..N after this call).
+'
+' Every record here was verified against the actual media segment at build
+' time (playlist -> variant -> first segment -> PMT/fMP4 codecs) and rejected
+' unless it is H.264 video + AAC audio, so no extra probing is needed at tune
+' time. Titles are deduped against the Samsung lineup by normalized name, so a
+' channel that exists in both keeps the guide-carrying Samsung record.
+function LiveTvAppendCxtvChannels(channels as Object) as Object
+    out = []
+    if type(channels) = "roArray" then out.Append(channels)
+    bundled = CxtvChannelList()
+    if type(bundled) <> "roArray" then return out
+    capCount = LiveTvCxtvMaxChannels()
+    if capCount > 0 and out.count() >= capCount then return out
+
+    seen = {}
+    for each rec in out
+        if type(rec) = "roAssociativeArray" then
+            key = LiveTvStvgNormKey(SafeStr(rec, "title", ""))
+            if key <> "" then seen[key] = true
+        end if
+    end for
+
+    added = 0
+    for each rec in bundled
+        if type(rec) = "roAssociativeArray" then
+            if capCount > 0 and added >= capCount then exit for
+            key = LiveTvStvgNormKey(SafeStr(rec, "title", ""))
+            if key <> "" and not seen.DoesExist(key) then
+                seen[key] = true
+                ' epgId stays "": CXTv is not in the XMLTV guide, and an empty
+                ' epgId keeps it out of LiveTvWantedIds()/the guide lookup.
+                rec.epgId = ""
+                out.Push(rec)
+                added = added + 1
+            end if
+        end if
+    end for
+    ? "LIVETV cxtv bundled=" + bundled.count().ToStr() + " appended=" + added.ToStr()
+    return out
+end function
+
+' Assign displayed channel numbers 1..N in array order. Applied on both the
+' fresh-fetch path and the cache-serve path, so the Samsung block and the
+' appended CXTv tail always read as one continuous lineup.
+function LiveTvRenumberChannels(channels as Object) as Object
+    if type(channels) <> "roArray" then return []
+    for i = 0 to channels.count() - 1
+        if type(channels[i]) = "roAssociativeArray" then
+            channels[i].chNo = i + 1
+        end if
+    end for
+    return channels
 end function
 
 ' Build an O(1) allowlist AA ({ epgId: true }) from curated channels for the
@@ -925,11 +999,7 @@ function LiveTvCanonicalGenres() as Object
     return [
         { id: "sudo", label: "Sudo Movies" },
         { id: "all", label: "All Channels" },
-        ' Premium (cinevid) is switched OFF for now: the index is unreachable
-        ' from the device (status=11 on every fetch), so the rail entry only
-        ' ever produced an empty bucket plus a failed background task. The
-        ' cinevid plumbing lower down is deliberately left intact so the
-        ' bucket can be switched back on by re-adding this one line.
+        { id: "premium", label: "CXTV" },
         { id: "movies", label: "Movies" },
         { id: "sports", label: "Sports" },
         { id: "news", label: "News" },

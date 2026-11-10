@@ -249,7 +249,7 @@ sub LiveTvPremiumWatchdog()
     LiveTvStopPremiumLineupTask()
     m.liveTvPremiumChannels = []
     if m.liveTvGenre = "premium" then
-        LiveTvSetStatus("Premium timed out. Press BACK, then open Premium again to retry.")
+        LiveTvSetStatus("CXTV timed out. Press BACK, then open CXTV again to retry.")
     end if
 end sub
 
@@ -399,7 +399,7 @@ sub LiveTvOnPremiumStatus(st as Integer, channels as Object, detail as String)
         return
     end if
     if m.liveTvGenre = "premium" then
-        msg = "Premium channels unavailable (code " + st.ToStr() + ")."
+        msg = "CXTV channels unavailable (code " + st.ToStr() + ")."
         if detail <> invalid and detail <> "" then msg = detail
         LiveTvSetStatus(msg)
     end if
@@ -579,7 +579,7 @@ sub LiveTvOnLoadTimeout()
         return
     end if
     if m.liveTvPhase = "premium" then
-        LiveTvSetStatus("Premium channels timed out - check your network connection. Press BACK and retry.")
+        LiveTvSetStatus("CXTV channels timed out - check your network connection. Press BACK and retry.")
         m.liveTvPhase = "idle"
         return
     end if
@@ -613,11 +613,16 @@ sub LiveTvApplyData(channels as Object, epg as Object)
     LiveTvRenderGenres()
     LiveTvShowGenreList()
     LiveTvSelectChannel(0, true)
-    ' Premium (cinevid) is switched OFF for now: the index is unreachable from
-    ' the device, so there is no point burning a background task on it. The
-    ' plumbing above/below is left intact; re-enable by restoring this call
-    ' and re-adding the "premium" entry in LiveTvCanonicalGenres().
-    ' LiveTvEnsurePremium()
+    ' CXTV (bundled, H.264+AAC-verified) replaces the old premium rail. It is
+    ' already part of the free lineup, so the rail is just a filtered view and
+    ' there is no background lineup fetch to wait on.
+    m.liveTvPremiumChannels = []
+    for each ch in m.liveTvFreeChannels
+        if type(ch) = "roAssociativeArray" and SafeStr(ch, "source", "") = "cxtv" then
+            m.liveTvPremiumChannels.Push(ch)
+        end if
+    end for
+    LiveTvRenderGenres()
 end sub
 
 ' ------------------------------------------------------------------
@@ -844,8 +849,13 @@ sub LiveTvRenderGenres()
         else if def.id = "all" then
             nd.title = def.label + "  (" + freeCount.ToStr() + ")"
         else if def.id = "premium" then
-            if m.liveTvPremiumChannels.count() > 0 then
-                nd.title = def.label + "  (" + m.liveTvPremiumChannels.count().ToStr() + ")"
+            ' CXTV rail: count the CXTV channels already in the free lineup.
+            cxtvCount = 0
+            for each ch in m.liveTvFreeChannels
+                if type(ch) = "roAssociativeArray" and SafeStr(ch, "source", "") = "cxtv" then cxtvCount = cxtvCount + 1
+            end for
+            if cxtvCount > 0 then
+                nd.title = def.label + "  (" + cxtvCount.ToStr() + ")"
             else
                 nd.title = def.label
             end if
@@ -918,10 +928,14 @@ sub LiveTvShowGenreList()
         ' never triggers any background lineup fetch.
         m.liveTvChannels = m.liveTvSudoChannels
     else if m.liveTvGenre = "premium" then
-        ' Premium (cinevid) is dormant for now - the rail no longer offers it.
-        ' Keep the branch so a stray stored genre cannot fall through to the
-        ' free/genre filters and render something misleading.
-        m.liveTvChannels = []
+        ' CXTV (bundled H.264+AAC channels) rail.
+        filtered = []
+        for each ch in m.liveTvFreeChannels
+            if type(ch) = "roAssociativeArray" and SafeStr(ch, "source", "") = "cxtv" then
+                filtered.Push(ch)
+            end if
+        end for
+        m.liveTvChannels = filtered
     else if m.liveTvGenre = "all" then
         ' Free lineup only: premium is switched off for now.
         m.liveTvChannels = m.liveTvFreeChannels

@@ -416,12 +416,10 @@ function LiveTvServeCache(wantChannels as Boolean, wantEpg as Boolean, pivot as 
             ' Renumber on serve too: a cache written by an older build still
             ' carries sparse Samsung chno (1000+); the 1..N contract is
             ' display-level, so it is enforced at hand-off, not just at fetch.
-            for i = 0 to chanCache.count() - 1
-                if chanCache[i] <> invalid and type(chanCache[i]) = "roAssociativeArray" then
-                    chanCache[i].chNo = i + 1
-                end if
-            end for
-            m.top.channels = chanCache
+            ' The bundled CXTv tail is appended HERE as well as on the fresh
+            ' path: it ships inside the app, so it must not depend on whether
+            ' the tmp:/ lineup cache happens to be fresh.
+            m.top.channels = LiveTvRenumberChannels(LiveTvAppendCxtvChannels(chanCache))
         end if
     end if
     ' Seed now/next from the cached lineup's own `programs` arrays. Without
@@ -497,13 +495,10 @@ function LiveTvLoadChannels(chanUrl as String, capCount as Integer) as Dynamic
         m.top.status = 12
         return invalid
     end if
-    ' 2026-09-23: renumber sequentially 1..N (user request "ch # 1-9999 for
-    ' simple sake"). Grid order is unchanged (input is chNo-sorted); only the
-    ' displayed numbers change, so cable-style order survives without the
-    ' sparse 1000+ Samsung numbering.
-    for i = 0 to curated.count() - 1
-        curated[i].chNo = i + 1
-    end for
+    ' Renumber the Samsung block 1..N before caching: the cache holds Samsung
+    ' only (the bundled CXTv list ships with the app, so persisting it would
+    ' just waste tmp: and freeze it at the installed build).
+    curated = LiveTvRenumberChannels(curated)
     if fromXml then
         m.liveTvXmlBody = body
         ? "LIVETV lineup from XMLTV raw=" + parsed.count().ToStr() + " curated=" + curated.count().ToStr()
@@ -513,7 +508,9 @@ function LiveTvLoadChannels(chanUrl as String, capCount as Integer) as Dynamic
     end if
     LiveTvCacheWrite("livetv_channels.json", FormatJson(curated))
     LiveTvStampMeta("channelsAt", LiveTvNowSec())
-    return curated
+    ' Append the bundled CXTv tail at hand-off, then renumber across both
+    ' blocks so the user sees one continuous 1..N lineup.
+    return LiveTvRenumberChannels(LiveTvAppendCxtvChannels(curated))
 end function
 
 ' Fetch + parse the XMLTV guide for the allowlist. Reuses the body already
@@ -897,8 +894,12 @@ end sub
 ' TV read "No program info" even though the live parser produced desc
 ' correctly. A schema mismatch is treated as a cache miss so the new shape
 ' is fetched once instead of waiting out the old timestamp.
+'
+' Schema 3: the free lineup now carries the bundled, build-time-verified CXTv
+' channels after the Samsung block. A schema-2 cache (Samsung only) is served
+' for a whole TTL otherwise, which reads as "the new channels never showed up".
   function LiveTvCacheSchema() as Integer
-      return 2
+      return 3
   end function
   
   ' Same idea for the premium lineup, which lives in its own pair of tmp:/
