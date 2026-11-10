@@ -24,7 +24,13 @@ A free, open-source Roku channel for sideloading onto a Roku developer device.
 - **Continue watching** – resumes where you left off, per profile.
 - **My Watchlist** – add/remove titles, saved per profile.
 - **Trailers** – watch YouTube trailers from the details page.
-- **Live TV** – free FAST channels with a TV guide. Providers: Samsung TV Plus (582 channels, with EPG), CXTV (1,212 H.264+AAC-verified channels), CineVid (premium resolver), and a Sudo Movies virtual channel. 76 live sports channels included.
+- **Live TV** – free FAST channels with a TV guide. Providers:
+  - **Samsung TV Plus** (i.mjh.nz) – 593 free FAST channels with EPG.
+  - **CXTV** (cxtvlive.com) – 1,212 channels, every one verified H.264 + AAC (no EPG).
+  - **Pluto TV** – 463 channels (27 sports).
+  - **CineVid** (vidcdn.vip) – premium resolver channels.
+  - **Sudo Movies** – virtual channel.
+  - ~170 live sports channels across providers (UFC, NBC Sports, NASCAR, Formula 1, MotoGP, Tennis, PGA, MLB, NBA, NFL, UEFA Champions League, Red Bull TV, Real Madrid TV, etc.).
 - **Subtitles** – sideloaded tracks (srt/ttml/dfxp) appear in the Roku closed-caption picker (press `*` during playback).
 - **Profiles** – multiple profiles with avatars, resume points, and watchlists.
 - **Resolvers** – Febbox (free, 100 GB/month) + VixSrc (no key needed). Auto-fallback between them.
